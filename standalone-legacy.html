@@ -235,7 +235,7 @@
       </div>
       <div class="callout">
         <strong>Count direction</strong><br />
-        Turn fully <em>anti-clockwise</em> to the soft limit first, then turn <em>clockwise</em> and count clicks from that reference — as described in KTM owner manuals.
+        Turn <em>clockwise</em> to the hard stop (last perceptible click), then count <em>counterclockwise</em> — as in KTM owner manual suspension chapters.
       </div>
       <div class="callout" style="margin-top:0.75rem">
         <strong>Calculation</strong><br />
@@ -292,7 +292,7 @@
 
       <div class="block disclaimer">
         <strong>Factory-based starting point only.</strong> Adjust by sag, test ride and preference.<br /><br />
-        <strong>Count direction</strong> — Turn fully anti-clockwise to fully soft first, then turn clockwise and count.<br />
+        <strong>Count direction</strong> — Turn clockwise to the hard stop first, then count counterclockwise.<br />
         <strong>Fine tune</strong> — If bouncy, add +1 rebound. If harsh, reduce −1 compression.<br />
         <strong>Hardware variation</strong> — If actual clicks differ, use the nearest available click.<br />
         <strong>Sag check</strong> — If the rear sits too low or the front feels vague, check rider sag and preload per your manual.
@@ -330,8 +330,8 @@
     <footer>
       KTM Duke Suspension Calculator — inspired by layout patterns from
       <a href="https://www.mfzstudio.com/cfmoto/" rel="noopener noreferrer">MFZstudio CFMOTO calculator</a>.
-      Factory figures: KTM 990 Duke (2024 OM 3214936en), KTM 390 Duke (2024 OM 3214960en), KTM 790 Duke (2024 OM 3214948en rear preload),
-      KTM 200 Duke (historical OM spring preload rows). 890 / 890 R damping aligned to the 990 Duke WP APEX published table — verify your year’s manual.
+      Factory figures: KTM 990 Duke (2024 OM 3214936en), KTM 390 Duke (2024 OM 3214960en), KTM 790 Duke (2024 OM 3214948en — rear preload; stock fork has no published rider damping clickers),
+      KTM 200 Duke (historical OM rear preload rows; fork click chart not used in this tool). 890 / 890 R damping aligned to the 990 Duke WP APEX published table — verify your year’s manual.
     </footer>
   </div>
 
@@ -340,7 +340,8 @@
   "use strict";
 
   /** @typedef {{ fc:number, fr:number, rc:number|null, rr:number, rp:string|number }} Row */
-  /** @typedef {{ id:string, label:string, manual:string, apex:boolean, rows:{comfort:Row,standard:Row,sport:Row,full:Row}, notes:string }} ModelDef */
+  /** @typedef {{ rearPreloadPositions:number|null, rearPreloadRingPositions:number|null, rearReboundClicksMax:number|null, rearCompressionClicksMax:number|null, forkCompressionClicksMax:number|null, forkReboundClicksMax:number|null }} ClickLimits */
+  /** @typedef {{ id:string, label:string, manual:string, apex:boolean, stockFrontForkClickDamping:boolean, clickLimits:ClickLimits, rows:{comfort:Row,standard:Row,sport:Row,full:Row}, notes:string }} ModelDef */
 
   /** KTM 990 Duke 2024 — Owner's Manual 3214936en — Technical specifications & tuning guidelines */
   const ROW_990 = {
@@ -359,14 +360,14 @@
   };
 
   /**
-   * KTM 790 Duke 2024 — OM 3214948en documents rear spring preload Standard 5 clicks (10 positions).
-   * Fork/rebound chart rows are not printed in the same Comfort/Standard table — use WP APEX naked baseline = 990 family.
+   * KTM 790 Duke — OM 3214948en: rear preload Standard 5 clicks documented. Fork WP APEX 3043: no rider fork damping
+   * click table; fc/fr kept numeric for blend pipeline only (not shown when stockFrontForkClickDamping is false).
    */
   const ROW_790 = {
-    comfort: { fc: 4, fr: 4, rc: null, rr: 4, rp: 4 },
-    standard: { fc: 3, fr: 3, rc: null, rr: 3, rp: 5 },
-    sport: { fc: 1, fr: 2, rc: null, rr: 2, rp: 6 },
-    full: { fc: 3, fr: 3, rc: null, rr: 2, rp: 8 },
+    comfort: { fc: 0, fr: 0, rc: null, rr: 4, rp: 4 },
+    standard: { fc: 0, fr: 0, rc: null, rr: 3, rp: 5 },
+    sport: { fc: 0, fr: 0, rc: null, rr: 2, rp: 6 },
+    full: { fc: 0, fr: 0, rc: null, rr: 2, rp: 8 },
   };
 
   /** 200 Duke older manuals: rear preload Standard 3 / Full 6 clicks; fork open — use 390-like damping one step softer */
@@ -380,54 +381,71 @@
   /** 890 / 890 R: WP APEX — published row set aligned to 990 Duke 2024 table (verify your manual). */
   const ROW_890 = JSON.parse(JSON.stringify(ROW_990));
 
+  const CLICK_990 = { rearPreloadPositions: 10, rearPreloadRingPositions: null, rearReboundClicksMax: null, rearCompressionClicksMax: null, forkCompressionClicksMax: null, forkReboundClicksMax: null };
+  const CLICK_390 = { rearPreloadPositions: null, rearPreloadRingPositions: 10, rearReboundClicksMax: null, rearCompressionClicksMax: null, forkCompressionClicksMax: null, forkReboundClicksMax: null };
+  const CLICK_790 = { rearPreloadPositions: 10, rearPreloadRingPositions: null, rearReboundClicksMax: null, rearCompressionClicksMax: null, forkCompressionClicksMax: null, forkReboundClicksMax: null };
+  const CLICK_200 = { rearPreloadPositions: null, rearPreloadRingPositions: null, rearReboundClicksMax: null, rearCompressionClicksMax: null, forkCompressionClicksMax: null, forkReboundClicksMax: null };
+
   const MODELS = /** @type {Record<string, ModelDef>} */ ({
     "990": {
       id: "990",
       label: "KTM 990 Duke",
       manual: "KTM 990 Duke (2024) OM 3214936en — full fork & shock click table",
       apex: true,
+      stockFrontForkClickDamping: true,
+      clickLimits: CLICK_990,
       rows: ROW_990,
-      notes: "Compression/rebound clicks per manual. Rear compression not separately tabulated on this model.",
+      notes: "Fork/shock guideline clicks per OM §12 / §23.7–23.8. Rear HS/L compression not a single published click row. Rear preload: 10 positions.",
     },
     "890": {
       id: "890",
       label: "KTM 890 Duke",
       manual: "Aligned to 990 Duke 2024 WP APEX published chart — confirm 890 OM",
       apex: true,
+      stockFrontForkClickDamping: true,
+      clickLimits: CLICK_990,
       rows: ROW_890,
-      notes: "Same damping structure as 990 chart; verify against your 890 Duke manual year/market.",
+      notes: "Chart values mirror 990 Duke 2024 WP APEX table used by this tool; confirm fork/shock part numbers and click tables for your 890 year/market.",
     },
     "890r": {
       id: "890r",
       label: "KTM 890 Duke R",
       manual: "Aligned to 990 Duke 2024 WP APEX published chart — confirm 890 R OM",
       apex: true,
+      stockFrontForkClickDamping: true,
+      clickLimits: CLICK_990,
       rows: ROW_890,
-      notes: "Sport naked WP APEX; verify against your 890 Duke R manual year/market.",
+      notes: "Chart values mirror 990 Duke 2024 WP APEX table used by this tool; confirm for your 890 Duke R year/market.",
     },
     "790": {
       id: "790",
       label: "KTM 790 Duke",
-      manual: "Rear preload Standard 5 clicks (2024 OM 3214948en); damping = WP APEX family baseline",
+      manual: "Rear spring preload Standard 5 clicks (OM 3214948en §12.1 / §23.8); fork §23.7 — no fork damping click table",
       apex: true,
+      stockFrontForkClickDamping: false,
+      clickLimits: CLICK_790,
       rows: ROW_790,
-      notes: "Rear preload Standard 5 documented; damping rows match WP APEX naked pattern used on 990.",
+      notes: "Stock WP APEX 3043 fork: OM documents oil volume & preload-spacer-related data — not external fork compression/rebound click adjusters. Rear shock preload 5 clicks standard is documented; other rear damping figures are best-effort payload blend — confirm WP insert / dealer.",
     },
     "390": {
       id: "390",
       label: "KTM 390 Duke",
       manual: "KTM 390 Duke (2024) OM 3214960en — fork clicks; rear preload as ring extension (mm)",
       apex: false,
+      stockFrontForkClickDamping: true,
+      clickLimits: CLICK_390,
       rows: ROW_390,
-      notes: "Rear spring preload in manual as 11 mm standard (ring), not click positions. Rear rebound not in tech table — matched to fork rebound.",
+      notes: "Rear spring preload in manual as 11 mm standard (ring), 10 positions on adjuster. Rear rebound not tabulated separately — this tool mirrors fork rebound for the rear display.",
     },
     "200": {
       id: "200",
       label: "KTM 200 Duke",
-      manual: "Historical OM — rear preload 3 / 6 clicks; fork estimated from Duke small-bore WP",
+      manual: "Historical OM — rear preload 3 / 6 clicks; fork not from a published click chart",
       apex: false,
+      stockFrontForkClickDamping: false,
+      clickLimits: CLICK_200,
       rows: ROW_200,
-      notes: "Lightweight single; verify a current OM — older manuals only listed rear preload clicks.",
+      notes: "Older OMs documented rear spring preload clicks; fork external click damping is not taken from a verified Duke 200 factory chart here — verify your year’s manual or a suspension tech.",
     },
   });
 
@@ -489,28 +507,80 @@
     return clamp((total - soft) / (hard - soft), 0, 1);
   }
 
-  function formatRearPreload(modelId, row, totalKg) {
+  function formatClickFromHard(n, max) {
+    if (max != null && max > 0) return `${n}/${max}`;
+    return `${n} (from hard stop)`;
+  }
+
+  function formatRearPreload(modelId, row, totalKg, limits) {
     if (modelId === "390") {
       const base = 11;
       const mm = clamp(base + (totalKg - 80) * 0.07, 9, 15);
-      return `≈ ${mm.toFixed(1)} mm ring (std 11 mm @ ~80 kg rider)`;
+      const ringNote =
+        limits.rearPreloadRingPositions != null
+          ? ` · adjuster ring has ${limits.rearPreloadRingPositions} positions (OM)`
+          : "";
+      return `≈ ${mm.toFixed(1)} mm ring (std 11 mm @ ~80 kg rider)${ringNote}`;
     }
     if (typeof row.rp === "number") {
-      return `${row.rp} clicks (from full soft)`;
+      return formatClickFromHard(row.rp, limits.rearPreloadPositions);
     }
     return String(row.rp);
   }
 
   function formatFrontPreload(modelDef) {
+    if (!modelDef.stockFrontForkClickDamping) {
+      if (modelDef.id === "790") {
+        return "OM §23.7 — spacer / internal preload (not fork-cap ring). Check sag with dealer.";
+      }
+      if (modelDef.id === "200") {
+        return "Fork spring / spacer setup per your model year’s manual (no fork click chart in this tool).";
+      }
+      return "Check owner manual for fork spring & damping service limits.";
+    }
     if (modelDef.apex) {
       return "Sag-based — use manual / dealer baseline (no separate front preload click row in 990 chart)";
     }
     return "Sag-based — open cartridge; set per manual spring line";
   }
 
-  function formatComp(rc, fc) {
-    if (rc != null) return `${rc} clicks (rear)`;
-    return "— (not tabulated — adjust by sag / track tuner)";
+  function formatFrontForkCompression(modelDef, row) {
+    if (!modelDef.stockFrontForkClickDamping) {
+      if (modelDef.id === "790") {
+        return "— No external compression (OM 3214948en §23.7, WP APEX 3043). Workshop for damping.";
+      }
+      if (modelDef.id === "200") {
+        return "— No verified external fork click damping table in the historical OMs used here. Verify OM / tuner.";
+      }
+      return "— External fork damping clicks not documented for this model in this tool.";
+    }
+    return formatClickFromHard(row.fc, modelDef.clickLimits.forkCompressionClicksMax);
+  }
+
+  function formatFrontForkRebound(modelDef, row) {
+    if (!modelDef.stockFrontForkClickDamping) {
+      if (modelDef.id === "790") {
+        return "— No external rebound (§23.7). Workshop for damping.";
+      }
+      if (modelDef.id === "200") {
+        return "— No verified external fork click damping table in the historical OMs used here. Verify OM / tuner.";
+      }
+      return "— External fork damping clicks not documented for this model in this tool.";
+    }
+    return formatClickFromHard(row.fr, modelDef.clickLimits.forkReboundClicksMax);
+  }
+
+  function formatComp(rc, rearCompressionMax) {
+    if (rc != null) return `${formatClickFromHard(rc, rearCompressionMax)} · rear`;
+    return "— Not in chart — sag / tuner";
+  }
+
+  function formatRearRebound(modelId, model, row) {
+    const base = formatClickFromHard(row.rr, model.clickLimits.rearReboundClicksMax);
+    if (modelId === "390") {
+      return `${base} · same count as fork rebound (rear not tabulated)`;
+    }
+    return base;
   }
 
   function compute() {
@@ -535,12 +605,12 @@
     document.getElementById("outPillion").textContent = `${Math.max(pillion, pr.p)} kg`;
     document.getElementById("outLuggage").textContent = `${Math.max(luggage, pr.l)} kg`;
 
-    document.getElementById("outRearPre").textContent = formatRearPreload(modelId, row, total);
-    document.getElementById("outRearComp").textContent = formatComp(row.rc, row.fc);
-    document.getElementById("outRearReb").textContent = `${row.rr} clicks (from full soft)`;
+    document.getElementById("outRearPre").textContent = formatRearPreload(modelId, row, total, model.clickLimits);
+    document.getElementById("outRearComp").textContent = formatComp(row.rc, model.clickLimits.rearCompressionClicksMax);
+    document.getElementById("outRearReb").textContent = formatRearRebound(modelId, model, row);
     document.getElementById("outFrontPre").textContent = formatFrontPreload(model);
-    document.getElementById("outFrontComp").textContent = `${row.fc} clicks (from full soft)`;
-    document.getElementById("outFrontReb").textContent = `${row.fr} clicks (from full soft)`;
+    document.getElementById("outFrontComp").textContent = formatFrontForkCompression(model, row);
+    document.getElementById("outFrontReb").textContent = formatFrontForkRebound(model, row);
   }
 
   function fillRefTable() {
@@ -551,13 +621,23 @@
       const m = MODELS[id];
       const r = m.rows.standard;
       const tr = document.createElement("tr");
-      const rp = typeof r.rp === "number" ? `${r.rp} clk` : String(r.rp);
+      const L = m.clickLimits;
+      const rp =
+        typeof r.rp === "number" && L.rearPreloadPositions != null
+          ? formatClickFromHard(r.rp, L.rearPreloadPositions)
+          : typeof r.rp === "number"
+            ? formatClickFromHard(r.rp, null)
+            : String(r.rp);
+      const fc = m.stockFrontForkClickDamping ? formatClickFromHard(r.fc, L.forkCompressionClicksMax) : "—";
+      const fr = m.stockFrontForkClickDamping ? formatClickFromHard(r.fr, L.forkReboundClicksMax) : "—";
+      const rc = r.rc != null ? formatClickFromHard(r.rc, L.rearCompressionClicksMax) + " · rear" : "—";
+      const rr = formatClickFromHard(r.rr, L.rearReboundClicksMax);
       tr.innerHTML = `
         <td>${m.label}</td>
-        <td>${r.fc}</td>
-        <td>${r.fr}</td>
-        <td>${r.rc ?? "—"}</td>
-        <td>${r.rr}</td>
+        <td>${fc}</td>
+        <td>${fr}</td>
+        <td>${rc}</td>
+        <td>${rr}</td>
         <td>${rp}</td>
         <td style="text-align:left;max-width:14rem;font-size:0.72rem">${m.notes}</td>
       `;
