@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>KTM Duke Suspension Calculator</title>
+  <meta name="description" content="Estimated suspension starting settings for KTM Duke models from factory chart anchors and your riding load." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0f0f12;
+      --bg-elev: #18181d;
+      --bg-card: #1e1e25;
+      --border: #2a2a34;
+      --text: #ececf1;
+      --muted: #9b9ba8;
+      --accent: #ff6600;
+      --accent-dim: #cc5200;
+      --ok: #22c55e;
+      --radius: 12px;
+      --font: "DM Sans", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+    a { color: var(--accent); }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 0.35rem;
+      font-size: 0.8rem; color: var(--muted); margin-bottom: 0.75rem;
+    }
+    h1 {
+      font-size: clamp(1.75rem, 4vw, 2.25rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin: 0 0 0.5rem;
+    }
+    .lead { color: var(--muted); font-size: 1.05rem; max-width: 52ch; margin: 0 0 1.5rem; }
+    .actions {
+      display: flex; flex-wrap: wrap; gap: 0.5rem;
+      margin-bottom: 1.75rem;
+    }
+    .btn {
+      font-family: var(--font);
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--text);
+      padding: 0.5rem 0.85rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .btn:hover { border-color: var(--accent); background: var(--bg-card); }
+    .btn-primary {
+      background: linear-gradient(180deg, var(--accent), var(--accent-dim));
+      border-color: transparent;
+      font-weight: 600;
+    }
+    .btn-primary:hover { filter: brightness(1.06); }
+    section {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem 1.35rem;
+      margin-bottom: 1rem;
+    }
+    section h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin: 0 0 1rem;
+      color: var(--text);
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .grid {
+      display: grid;
+      gap: 1rem;
+    }
+    @media (min-width: 640px) {
+      .grid-2 { grid-template-columns: 1fr 1fr; }
+    }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 0.35rem; }
+    select, input[type="number"] {
+      width: 100%;
+      font-family: var(--font);
+      font-size: 1rem;
+      padding: 0.6rem 0.75rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+    }
+    select:focus, input:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+    .hint {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 0.35rem;
+    }
+    .callout {
+      background: var(--bg-elev);
+      border-left: 3px solid var(--accent);
+      padding: 0.75rem 1rem;
+      border-radius: 0 8px 8px 0;
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-top: 1rem;
+    }
+    .results {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .results-header {
+      background: linear-gradient(90deg, #1a1a22, var(--bg-card));
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .results-header h2 { margin: 0; font-size: 1.1rem; }
+    .results-sub { font-size: 0.85rem; color: var(--muted); margin-top: 0.25rem; }
+    .block {
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .block:last-child { border-bottom: none; }
+    .block h3 {
+      margin: 0 0 0.65rem;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+    }
+    .kv { display: grid; grid-template-columns: 1fr auto; gap: 0.35rem 1rem; font-size: 0.95rem; }
+    .kv dt { color: var(--muted); }
+    .kv dd { margin: 0; font-weight: 600; text-align: right; }
+    table.ref {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.72rem;
+    }
+    @media (min-width: 700px) { table.ref { font-size: 0.8rem; } }
+    table.ref th, table.ref td {
+      border: 1px solid var(--border);
+      padding: 0.45rem 0.4rem;
+      text-align: center;
+    }
+    table.ref th { background: var(--bg-elev); color: var(--muted); font-weight: 600; }
+    table.ref td:first-child { text-align: left; font-weight: 500; white-space: nowrap; }
+    .disclaimer {
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+    footer {
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 2rem;
+    }
+    @media print {
+      .actions, .no-print { display: none !important; }
+      body { background: #fff; color: #111; }
+      section, .results { border-color: #ccc; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="badge">🏍️ Factory chart anchors • Duke family</div>
+    <h1>KTM Duke Suspension Calculator</h1>
+    <p class="lead">
+      Calculate estimated suspension starting settings for KTM Duke 200, 390, 790, 890, 890&nbsp;R and 990 based on
+      factory suspension chart data from KTM owner manuals (where published) and your real riding load — for daily
+      road use or track-oriented riding.
+    </p>
+
+    <div class="actions">
+      <button type="button" class="btn" id="btnPrint">🖨️ Print result</button>
+      <button type="button" class="btn" id="btnCopy">📋 Copy result</button>
+    </div>
+
+    <section>
+      <h2>1) Enter your setup</h2>
+      <p class="hint" style="margin-top:-0.5rem;margin-bottom:1rem">Weights in <strong>kg</strong> only.</p>
+      <div class="grid grid-2">
+        <div>
+          <label for="model">Motorcycle model</label>
+          <select id="model">
+            <option value="200">KTM 200 Duke</option>
+            <option value="390">KTM 390 Duke</option>
+            <option value="790" selected>KTM 790 Duke</option>
+            <option value="890">KTM 890 Duke</option>
+            <option value="890r">KTM 890 Duke R</option>
+            <option value="990">KTM 990 Duke</option>
+          </select>
+        </div>
+        <div>
+          <label for="useCase">Primary use</label>
+          <select id="useCase">
+            <option value="daily" selected>Daily / street</option>
+            <option value="track">Track / fast road</option>
+          </select>
+        </div>
+        <div>
+          <label for="scenario">Load scenario</label>
+          <select id="scenario">
+            <option value="solo">Solo rider only</option>
+            <option value="solo_lug">Solo + luggage / top box</option>
+            <option value="pillion">Rider + pillion</option>
+            <option value="full">Rider + pillion + luggage</option>
+          </select>
+        </div>
+        <div>
+          <label for="rider">Rider weight (kg)</label>
+          <input type="number" id="rider" min="40" max="140" value="78" step="1" />
+        </div>
+        <div>
+          <label for="pillion">Pillion weight (kg)</label>
+          <input type="number" id="pillion" min="0" max="120" value="0" step="1" />
+        </div>
+        <div>
+          <label for="luggage">Luggage / boxes (kg)</label>
+          <input type="number" id="luggage" min="0" max="80" value="0" step="1" />
+        </div>
+      </div>
+      <div class="callout">
+        <strong>Count direction</strong><br />
+        Turn fully <em>anti-clockwise</em> to the soft limit first, then turn <em>clockwise</em> and count clicks from that reference — as described in KTM owner manuals.
+      </div>
+      <div class="callout" style="margin-top:0.75rem">
+        <strong>Calculation</strong><br />
+        The tool blends the four factory anchor rows (Comfort / Standard / Sport / Full payload) using your total load and use case. Models that publish fewer figures in the manual use the closest documented anchors plus WP Duke-family alignment (see reference table sources).
+      </div>
+      <div class="callout" style="margin-top:0.75rem">
+        <strong>Fine tune</strong><br />
+        If bouncy, add +1 rebound. If harsh, reduce −1 compression. If the rear sits low under load, add rear preload (then re-check sag).
+      </div>
+    </section>
+
+    <div class="results" id="printArea">
+      <div class="results-header">
+        <h2>KTM Duke suspension setup</h2>
+        <div class="results-sub">Factory-chart-based estimate • Starting point only</div>
+      </div>
+
+      <div class="block">
+        <h3>Rider setup</h3>
+        <dl class="kv">
+          <dt>Model</dt><dd id="outModel">—</dd>
+          <dt>Use</dt><dd id="outUse">—</dd>
+          <dt>Scenario</dt><dd id="outScenario">—</dd>
+          <dt>Total load</dt><dd id="outLoad">—</dd>
+        </dl>
+      </div>
+
+      <div class="block">
+        <h3>Input weight</h3>
+        <dl class="kv">
+          <dt>Rider</dt><dd id="outRider">—</dd>
+          <dt>Pillion</dt><dd id="outPillion">—</dd>
+          <dt>Luggage / boxes</dt><dd id="outLuggage">—</dd>
+        </dl>
+      </div>
+
+      <div class="block">
+        <h3>Rear shock absorber</h3>
+        <dl class="kv">
+          <dt>Spring preload</dt><dd id="outRearPre">—</dd>
+          <dt>Compression damping</dt><dd id="outRearComp">—</dd>
+          <dt>Rebound damping</dt><dd id="outRearReb">—</dd>
+        </dl>
+      </div>
+
+      <div class="block">
+        <h3>Front fork</h3>
+        <dl class="kv">
+          <dt>Spring preload</dt><dd id="outFrontPre">—</dd>
+          <dt>Compression damping</dt><dd id="outFrontComp">—</dd>
+          <dt>Rebound damping</dt><dd id="outFrontReb">—</dd>
+        </dl>
+      </div>
+
+      <div class="block disclaimer">
+        <strong>Factory-based starting point only.</strong> Adjust by sag, test ride and preference.<br /><br />
+        <strong>Count direction</strong> — Turn fully anti-clockwise to fully soft first, then turn clockwise and count.<br />
+        <strong>Fine tune</strong> — If bouncy, add +1 rebound. If harsh, reduce −1 compression.<br />
+        <strong>Hardware variation</strong> — If actual clicks differ, use the nearest available click.<br />
+        <strong>Sag check</strong> — If the rear sits too low or the front feels vague, check rider sag and preload per your manual.
+      </div>
+    </div>
+
+    <section class="no-print" style="margin-top:1.5rem">
+      <h2>Factory reference anchors used by this calculator</h2>
+      <p class="hint" style="margin-bottom:0.75rem">
+        Comfort / Standard / Sport / Full payload rows are taken from KTM owner manuals where the full table is published.
+        Other models interpolate from these anchors; see footnotes in the table.
+      </p>
+      <div style="overflow-x:auto">
+        <table class="ref" id="refTable">
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>F.C</th><th>F.R</th><th>R.C</th><th>R.R</th><th>R.Pre</th><th>Note</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <p class="disclaimer" style="margin-top:1.25rem">
+      <strong>Disclaimer:</strong> This calculator uses published KTM owner manual suspension tables where available, and
+      transparent interpolation for load and use case. Recommended settings are <em>estimated starting points only</em> and may not suit every rider,
+      riding style, tyre setup, road surface, luggage load, pillion weight, or suspension wear. Always count adjustments from the stated starting position
+      in the manual for your model year and market. Actual click ranges may differ by model year, region, suspension supplier, or previous owner setup.
+      Perform a proper sag check, test ride safely, and consult a professional suspension technician if unsure. Use at your own risk.
+      This tool is not an official KTM product and is not affiliated with KTM Sportmotorcycle AG.
+    </p>
+
+    <footer>
+      KTM Duke Suspension Calculator — inspired by layout patterns from
+      <a href="https://www.mfzstudio.com/cfmoto/" rel="noopener noreferrer">MFZstudio CFMOTO calculator</a>.
+      Factory figures: KTM 990 Duke (2024 OM 3214936en), KTM 390 Duke (2024 OM 3214960en), KTM 790 Duke (2024 OM 3214948en rear preload),
+      KTM 200 Duke (historical OM spring preload rows). 890 / 890 R damping aligned to the 990 Duke WP APEX published table — verify your year’s manual.
+    </footer>
+  </div>
+
+  <script>
+(function () {
+  "use strict";
+
+  /** @typedef {{ fc:number, fr:number, rc:number|null, rr:number, rp:string|number }} Row */
+  /** @typedef {{ id:string, label:string, manual:string, apex:boolean, rows:{comfort:Row,standard:Row,sport:Row,full:Row}, notes:string }} ModelDef */
+
+  /** KTM 990 Duke 2024 — Owner's Manual 3214936en — Technical specifications & tuning guidelines */
+  const ROW_990 = {
+    comfort: { fc: 4, fr: 4, rc: null, rr: 4, rp: 3 },
+    standard: { fc: 3, fr: 3, rc: null, rr: 3, rp: 3 },
+    sport: { fc: 1, fr: 2, rc: null, rr: 2, rp: 4 },
+    full: { fc: 3, fr: 3, rc: null, rr: 2, rp: 6 },
+  };
+
+  /** KTM 390 Duke 2024 — Owner's Manual 3214960en — Fork clicks; rear rebound not tabulated → mirror fork rebound */
+  const ROW_390 = {
+    comfort: { fc: 5, fr: 4, rc: null, rr: 4, rp: "≈12 mm ring" },
+    standard: { fc: 3, fr: 3, rc: null, rr: 3, rp: "11 mm ring" },
+    sport: { fc: 2, fr: 2, rc: null, rr: 2, rp: "≈10 mm ring" },
+    full: { fc: 3, fr: 3, rc: null, rr: 3, rp: "≈13 mm ring" },
+  };
+
+  /**
+   * KTM 790 Duke 2024 — OM 3214948en documents rear spring preload Standard 5 clicks (10 positions).
+   * Fork/rebound chart rows are not printed in the same Comfort/Standard table — use WP APEX naked baseline = 990 family.
+   */
+  const ROW_790 = {
+    comfort: { fc: 4, fr: 4, rc: null, rr: 4, rp: 4 },
+    standard: { fc: 3, fr: 3, rc: null, rr: 3, rp: 5 },
+    sport: { fc: 1, fr: 2, rc: null, rr: 2, rp: 6 },
+    full: { fc: 3, fr: 3, rc: null, rr: 2, rp: 8 },
+  };
+
+  /** 200 Duke older manuals: rear preload Standard 3 / Full 6 clicks; fork open — use 390-like damping one step softer */
+  const ROW_200 = {
+    comfort: { fc: 6, fr: 5, rc: null, rr: 5, rp: 3 },
+    standard: { fc: 4, fr: 4, rc: null, rr: 4, rp: 3 },
+    sport: { fc: 3, fr: 3, rc: null, rr: 3, rp: 4 },
+    full: { fc: 4, fr: 4, rc: null, rr: 4, rp: 6 },
+  };
+
+  /** 890 / 890 R: WP APEX — published row set aligned to 990 Duke 2024 table (verify your manual). */
+  const ROW_890 = JSON.parse(JSON.stringify(ROW_990));
+
+  const MODELS = /** @type {Record<string, ModelDef>} */ ({
+    "990": {
+      id: "990",
+      label: "KTM 990 Duke",
+      manual: "KTM 990 Duke (2024) OM 3214936en — full fork & shock click table",
+      apex: true,
+      rows: ROW_990,
+      notes: "Compression/rebound clicks per manual. Rear compression not separately tabulated on this model.",
+    },
+    "890": {
+      id: "890",
+      label: "KTM 890 Duke",
+      manual: "Aligned to 990 Duke 2024 WP APEX published chart — confirm 890 OM",
+      apex: true,
+      rows: ROW_890,
+      notes: "Same damping structure as 990 chart; verify against your 890 Duke manual year/market.",
+    },
+    "890r": {
+      id: "890r",
+      label: "KTM 890 Duke R",
+      manual: "Aligned to 990 Duke 2024 WP APEX published chart — confirm 890 R OM",
+      apex: true,
+      rows: ROW_890,
+      notes: "Sport naked WP APEX; verify against your 890 Duke R manual year/market.",
+    },
+    "790": {
+      id: "790",
+      label: "KTM 790 Duke",
+      manual: "Rear preload Standard 5 clicks (2024 OM 3214948en); damping = WP APEX family baseline",
+      apex: true,
+      rows: ROW_790,
+      notes: "Rear preload Standard 5 documented; damping rows match WP APEX naked pattern used on 990.",
+    },
+    "390": {
+      id: "390",
+      label: "KTM 390 Duke",
+      manual: "KTM 390 Duke (2024) OM 3214960en — fork clicks; rear preload as ring extension (mm)",
+      apex: false,
+      rows: ROW_390,
+      notes: "Rear spring preload in manual as 11 mm standard (ring), not click positions. Rear rebound not in tech table — matched to fork rebound.",
+    },
+    "200": {
+      id: "200",
+      label: "KTM 200 Duke",
+      manual: "Historical OM — rear preload 3 / 6 clicks; fork estimated from Duke small-bore WP",
+      apex: false,
+      rows: ROW_200,
+      notes: "Lightweight single; verify a current OM — older manuals only listed rear preload clicks.",
+    },
+  });
+
+  const scenarioPreset = {
+    solo: { p: 0, l: 0, label: "Solo rider only" },
+    solo_lug: { p: 0, l: 12, label: "Solo + luggage / top box" },
+    pillion: { p: 65, l: 0, label: "Rider + pillion" },
+    full: { p: 65, l: 15, label: "Rider + pillion + luggage" },
+  };
+
+  function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
+
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
+  function smoothstep(t) {
+    t = clamp(t, 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+
+  /** @param {Row} a @param {Row} b */
+  function lerpRow(a, b, t, allowRc) {
+    const tt = smoothstep(t);
+    const num = (x, y) => Math.round(lerp(x, y, tt));
+    return {
+      fc: num(a.fc, b.fc),
+      fr: num(a.fr, b.fr),
+      rc: allowRc && a.rc != null && b.rc != null ? num(a.rc, b.rc) : null,
+      rr: num(a.rr, b.rr),
+      rp: typeof a.rp === "number" && typeof b.rp === "number" ? num(a.rp, b.rp) : null,
+    };
+  }
+
+  /** Blend four anchor rows by synthetic load position 0–1 along comfort→full */
+  function blendFourRows(rows, tLoad, useTrack) {
+    const t = clamp(tLoad, 0, 1);
+    const bias = useTrack ? 0.22 : -0.12;
+    const te = clamp(t + bias, 0, 1);
+    let out;
+    if (te < 1 / 3) {
+      out = lerpRow(rows.comfort, rows.standard, te * 3, false);
+    } else if (te < 2 / 3) {
+      out = lerpRow(rows.standard, rows.sport, (te - 1 / 3) * 3, false);
+    } else {
+      out = lerpRow(rows.sport, rows.full, (te - 2 / 3) * 3, false);
+    }
+    return out;
+  }
+
+  function totalLoadKg(rider, pillion, luggage, scenarioKey) {
+    const pr = scenarioPreset[scenarioKey] || scenarioPreset.solo;
+    const p = Math.max(pillion, pr.p);
+    const l = Math.max(luggage, pr.l);
+    return rider + p + l;
+  }
+
+  function loadT(total, modelId) {
+    const soft = modelId === "200" ? 58 : 62;
+    const hard = modelId === "200" ? 100 : 115;
+    return clamp((total - soft) / (hard - soft), 0, 1);
+  }
+
+  function formatRearPreload(modelId, row, totalKg) {
+    if (modelId === "390") {
+      const base = 11;
+      const mm = clamp(base + (totalKg - 80) * 0.07, 9, 15);
+      return `≈ ${mm.toFixed(1)} mm ring (std 11 mm @ ~80 kg rider)`;
+    }
+    if (typeof row.rp === "number") {
+      return `${row.rp} clicks (from full soft)`;
+    }
+    return String(row.rp);
+  }
+
+  function formatFrontPreload(modelDef) {
+    if (modelDef.apex) {
+      return "Sag-based — use manual / dealer baseline (no separate front preload click row in 990 chart)";
+    }
+    return "Sag-based — open cartridge; set per manual spring line";
+  }
+
+  function formatComp(rc, fc) {
+    if (rc != null) return `${rc} clicks (rear)`;
+    return "— (not tabulated — adjust by sag / track tuner)";
+  }
+
+  function compute() {
+    const modelId = document.getElementById("model").value;
+    const useCase = document.getElementById("useCase").value;
+    const scenarioKey = document.getElementById("scenario").value;
+    const rider = clamp(parseFloat(document.getElementById("rider").value) || 0, 40, 140);
+    const pillion = clamp(parseFloat(document.getElementById("pillion").value) || 0, 0, 120);
+    const luggage = clamp(parseFloat(document.getElementById("luggage").value) || 0, 0, 80);
+
+    const model = MODELS[modelId];
+    const pr = scenarioPreset[scenarioKey] || scenarioPreset.solo;
+    const total = totalLoadKg(rider, pillion, luggage, scenarioKey);
+    const tL = loadT(total, modelId);
+    const row = blendFourRows(model.rows, tL, useCase === "track");
+
+    document.getElementById("outModel").textContent = model.label;
+    document.getElementById("outUse").textContent = useCase === "track" ? "Track / fast road" : "Daily / street";
+    document.getElementById("outScenario").textContent = pr.label;
+    document.getElementById("outLoad").textContent = `${total.toFixed(0)} kg (incl. scenario minimums)`;
+    document.getElementById("outRider").textContent = `${rider} kg`;
+    document.getElementById("outPillion").textContent = `${Math.max(pillion, pr.p)} kg`;
+    document.getElementById("outLuggage").textContent = `${Math.max(luggage, pr.l)} kg`;
+
+    document.getElementById("outRearPre").textContent = formatRearPreload(modelId, row, total);
+    document.getElementById("outRearComp").textContent = formatComp(row.rc, row.fc);
+    document.getElementById("outRearReb").textContent = `${row.rr} clicks (from full soft)`;
+    document.getElementById("outFrontPre").textContent = formatFrontPreload(model);
+    document.getElementById("outFrontComp").textContent = `${row.fc} clicks (from full soft)`;
+    document.getElementById("outFrontReb").textContent = `${row.fr} clicks (from full soft)`;
+  }
+
+  function fillRefTable() {
+    const tbody = document.querySelector("#refTable tbody");
+    tbody.innerHTML = "";
+    const order = ["200", "390", "790", "890", "890r", "990"];
+    for (const id of order) {
+      const m = MODELS[id];
+      const r = m.rows.standard;
+      const tr = document.createElement("tr");
+      const rp = typeof r.rp === "number" ? `${r.rp} clk` : String(r.rp);
+      tr.innerHTML = `
+        <td>${m.label}</td>
+        <td>${r.fc}</td>
+        <td>${r.fr}</td>
+        <td>${r.rc ?? "—"}</td>
+        <td>${r.rr}</td>
+        <td>${rp}</td>
+        <td style="text-align:left;max-width:14rem;font-size:0.72rem">${m.notes}</td>
+      `;
+      tbody.appendChild(tr);
+    }
+  }
+
+  function wire() {
+    ["model", "useCase", "scenario", "rider", "pillion", "luggage"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", compute);
+      document.getElementById(id).addEventListener("change", compute);
+    });
+    document.getElementById("btnPrint").addEventListener("click", () => window.print());
+    document.getElementById("btnCopy").addEventListener("click", async () => {
+      const el = document.getElementById("printArea");
+      const t = el.innerText.replace(/\s+\n/g, "\n").trim();
+      try {
+        await navigator.clipboard.writeText(t);
+        const b = document.getElementById("btnCopy");
+        const o = b.textContent;
+        b.textContent = "✓ Copied";
+        setTimeout(() => { b.textContent = o; }, 1600);
+      } catch {
+        alert("Could not copy — select text manually.");
+      }
+    });
+  }
+
+  fillRefTable();
+  wire();
+  compute();
+})();
+  </script>
+</body>
+</html>
